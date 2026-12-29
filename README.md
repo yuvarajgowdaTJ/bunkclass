@@ -6,6 +6,8 @@ A premium college attendance manager and bunk calculator for students. Know exac
 
 Built by **Yuvi**.
 
+**Live:** https://bunkclass.vercel.app
+
 ## Why BunkClass
 
 Most attendance apps just show a percentage. BunkClass answers the real question:
@@ -48,10 +50,10 @@ Verified against millions of combinations, including exact-boundary cases like 1
 
 ## Status
 
-BunkClass was first built and tested with real students, who reviewed it before this public version. The public deployment is in progress:
+BunkClass was first built and tested with real students, who reviewed it before this public version. The public version is live:
 
 - [x] Landing page and complete student dashboard
 - [x] Accounts with private per-student data
 - [x] End-to-end testing audit and pre-public fixes
-- [ ] Supabase integration (email verification, password reset)
-- [ ] Public deployment
+- [x] Supabase integration (email verification, password reset)
+- [x] Public deployment on Vercel
