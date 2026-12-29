@@ -96,3 +96,10 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Table privileges for signed-in students (Row Level Security above
+-- still limits every student to their own rows)
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.subjects to authenticated;
+grant select, insert, update, delete on public.attendance_records to authenticated;
+grant select, insert, update, delete on public.timetable_entries to authenticated;
