@@ -24,7 +24,7 @@ body {
 }
 .glass-hover { transition: transform .35s cubic-bezier(.22,1,.36,1), border-color .35s, box-shadow .35s; }
 .glass-hover:hover {
-  transform: translateY(-4px); border-color: rgba(124,92,255,.55);
+  border-color: rgba(124,92,255,.55);
   box-shadow: 0 24px 60px rgba(47,123,255,.22), 0 0 0 1px rgba(124,92,255,.25);
 }
 .orb { position: absolute; border-radius: 9999px; filter: blur(70px); pointer-events: none; }
@@ -59,9 +59,59 @@ label { font-size: .82rem; font-weight: 600; color: #c9c9de; display: block; mar
 @keyframes floaty { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-12px) } }
 .floaty { animation: floaty 6s ease-in-out infinite; }
 .floaty-slow { animation: floaty 9s ease-in-out infinite; }
+
+/* --- Premium motion layer --- */
+@keyframes orb-drift { 0%,100% { transform: translate3d(0,0,0) scale(1) } 50% { transform: translate3d(28px,-22px,0) scale(1.07) } }
+.orb-drift { animation: orb-drift 14s ease-in-out infinite; }
+.orb-drift-rev { animation: orb-drift 18s ease-in-out infinite reverse; }
+@keyframes particle-drift {
+  0% { transform: translate3d(0,0,0); opacity: 0 }
+  12% { opacity: var(--po, .7) }
+  88% { opacity: var(--po, .7) }
+  100% { transform: translate3d(var(--px, 14px), -120px, 0); opacity: 0 }
+}
+.particle {
+  position: absolute; border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle, rgba(165,243,252,.95), rgba(124,92,255,.25) 65%, transparent 72%);
+  animation: particle-drift var(--pd, 9s) linear infinite;
+  animation-delay: var(--pdelay, 0s);
+}
+@keyframes logo-pulse { 0%,100% { transform: scale(1); opacity: .85 } 50% { transform: scale(1.06); opacity: 1 } }
+.logo-pulse { animation: logo-pulse 1.6s ease-in-out infinite; }
+.btn { position: relative; overflow: hidden; }
+.btn-primary::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.38) 50%, transparent 65%);
+  transform: translateX(-130%); transition: transform .65s cubic-bezier(.22,1,.36,1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover::after { transform: translateX(130%); }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0) scale(.96); }
+}
+.btn:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid rgba(34,211,238,.85); outline-offset: 2px; }
+.nav-link { position: relative; padding-bottom: 3px; transition: color .25s; }
+.nav-link::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+  border-radius: 9999px; background: linear-gradient(92deg, #7c5cff, #22d3ee);
+  transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.22,1,.36,1);
+}
+.nav-link:hover::after, .nav-link:focus-visible::after { transform: scaleX(1); }
+.spotlight { position: relative; }
+.spotlight::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(124,92,255,.20), rgba(34,211,238,.07) 42%, transparent 68%);
+  opacity: 0; transition: opacity .35s;
+}
+@media (hover: hover) and (pointer: fine) { .spotlight:hover::before { opacity: 1; } }
+.logo-mark { transition: transform .45s cubic-bezier(.34,1.56,.64,1), box-shadow .45s; }
+button:hover .logo-mark { transform: rotate(-7deg) scale(1.07); box-shadow: 0 12px 30px rgba(124,92,255,.55); }
+input[type='range'] { cursor: pointer; }
+@media (hover: none) { .glass-hover:hover { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .floaty, .floaty-slow { animation: none; }
-  .glass-hover, .btn { transition: none; }
-  .glass-hover:hover { transform: none; }
+  .floaty, .floaty-slow, .orb-drift, .orb-drift-rev, .particle, .logo-pulse { animation: none; }
+  .particle { display: none; }
+  .glass-hover, .btn, .btn-primary::after, .nav-link::after, .spotlight::before, .logo-mark { transition: none; }
+  .glass-hover:hover, .btn:hover, .btn:active { transform: none; }
 }
