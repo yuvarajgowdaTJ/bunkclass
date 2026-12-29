@@ -29,7 +29,7 @@ No stress, no fear. Just clear numbers and smart bunking tips.
 - Subject-wise analytics, weekly trends, and monthly history
 - Weekly timetable with today's classes ready to mark
 - Full attendance history with CSV export
-- Dark futuristic design: deep black, electric purple/blue/cyan gradients, glassmorphism, fluid animations
+- Midnight Violet design: light airy lavender/white composition, deep-violet accents, floating glass shards, flowing liquid ribbon, glassmorphism, fluid animations
 
 ## The maths
 

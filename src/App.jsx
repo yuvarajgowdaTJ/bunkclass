@@ -9,7 +9,10 @@ import { supabase, supabaseConfigured } from './lib/supabase'
 import { attendanceStats, fmtPct, todayStr, verdict } from './lib/maths'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const COLORS = ['#7c5cff', '#2f7bff', '#22d3ee', '#f472b6', '#34d399', '#fbbf24', '#fb7185', '#a78bfa']
+const COLORS = ['#6C3BCE', '#9B5CFF', '#B388FF', '#241044', '#8B5CF6', '#C8A8FF', '#d97706', '#e11d48']
+/* Legacy blue subject colours (stored data) render as violet — data itself untouched. */
+const LEGACY_COLORS = { '#0369a1': '#6C3BCE', '#0284c7': '#9B5CFF', '#38bdf8': '#C8A8FF', '#2563eb': '#7C4DFF', '#0d9488': '#8B5CF6', '#0891b2': '#B388FF' }
+const subjectColor = (c) => LEGACY_COLORS[(c || '').toLowerCase()] || c || '#6C3BCE'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 26 },
@@ -134,7 +137,65 @@ function Particles() {
   )
 }
 
-function Ring({ percent, size = 92, stroke = 9, color = '#7c5cff' }) {
+/* Floating 3D glass shards — the reference video's signature element.
+   Pure CSS transforms (GPU), hidden count on small screens, off under reduced motion. */
+const SHARDS = [
+  [7, 14, 14, 7, 0], [16, 66, 9, 9, 1.6], [27, 24, 7, 8, 3.1], [44, 10, 10, 10, 0.8],
+  [58, 74, 8, 8.5, 2.4], [69, 18, 13, 7.5, 4.2], [81, 58, 9, 9.5, 1.1], [90, 26, 15, 8, 2.9],
+  [36, 84, 8, 10.5, 5.0], [95, 80, 8, 9, 3.7],
+]
+function Shards({ className = '' }) {
+  return (
+    <div className={`absolute inset-0 overflow-hidden pointer-events-none ${className}`} aria-hidden>
+      {SHARDS.map(([left, top, size, dur, delay], i) => (
+        <span key={i} className={`shard ${i > 5 ? 'hidden sm:block' : ''}`} style={{
+          left: `${left}%`, top: `${top}%`, width: size, height: size * 1.55,
+          '--sd': `${dur}s`, '--sdelay': `${delay}s`, '--sr': `${(i % 2 ? -1 : 1) * (10 + i * 2)}deg`,
+        }} />
+      ))}
+    </div>
+  )
+}
+
+/* Flowing 3D liquid ribbon: layered gradient strokes with a travelling sheen.
+   SVG + CSS only — no WebGL, no extra dependency. */
+function LiquidRibbon({ className = '' }) {
+  const reduce = useReducedMotion()
+  const uid = useId().replace(/:/g, '')
+  const path = 'M -60 300 C 180 120, 320 420, 560 250 S 940 60, 1180 210 S 1420 380, 1560 240'
+  return (
+    <div className={`ribbon-wrap ${className}`} aria-hidden>
+      <svg viewBox="0 0 1500 520" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
+        <defs>
+          <linearGradient id={`rb-${uid}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#C8A8FF" stopOpacity="0" />
+            <stop offset=".22" stopColor="#C8A8FF" />
+            <stop offset=".52" stopColor="#9B5CFF" />
+            <stop offset=".8" stopColor="#6C3BCE" />
+            <stop offset="1" stopColor="#6C3BCE" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={`rs-${uid}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset=".5" stopColor="#FFFFFF" stopOpacity=".95" />
+            <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <motion.g
+          animate={reduce ? undefined : { y: [0, -16, 0], rotate: [0, -1.1, 0] }}
+          transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '750px 260px' }}>
+          <path d={path} fill="none" stroke={`url(#rb-${uid})`} strokeWidth="74" strokeLinecap="round" opacity=".30" className="ribbon-blur" />
+          <path d={path} fill="none" stroke={`url(#rb-${uid})`} strokeWidth="40" strokeLinecap="round" opacity=".62" />
+          <path d={path} fill="none" stroke={`url(#rs-${uid})`} strokeWidth="9" strokeLinecap="round" opacity=".8"
+            strokeDasharray="340 1160" className={reduce ? '' : 'ribbon-sheen'} transform="translate(0 -13)" />
+          <path d={path} fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" opacity=".55" transform="translate(0 -19)" />
+        </motion.g>
+      </svg>
+    </div>
+  )
+}
+
+function Ring({ percent, size = 92, stroke = 9, color = '#6C3BCE' }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const reduce = useReducedMotion()
@@ -151,7 +212,7 @@ function Ring({ percent, size = 92, stroke = 9, color = '#7c5cff' }) {
   }, [percent, reduce])
   return (
     <svg width={size} height={size} role="img" aria-label={`${fmtPct(percent)} attendance`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.09)" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(108,59,206,.15)" strokeWidth={stroke} />
       <motion.circle
         cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
         strokeDasharray={c} transform={`rotate(-90 ${size / 2} ${size / 2})`}
@@ -159,17 +220,17 @@ function Ring({ percent, size = 92, stroke = 9, color = '#7c5cff' }) {
         animate={{ strokeDashoffset: c * (1 - Math.min(100, Math.max(0, percent)) / 100) }}
         transition={{ duration: reduce ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] }}
       />
-      <text x="50%" y="54%" textAnchor="middle" fill="#fff" fontWeight="800" fontSize={size * 0.21}>{fmtPct(shown)}</text>
+      <text x="50%" y="54%" textAnchor="middle" fill="#241044" fontWeight="800" fontSize={size * 0.21}>{fmtPct(shown)}</text>
     </svg>
   )
 }
 
 function StatusPill({ status }) {
   const map = {
-    safe: ['Safe', 'rgba(52,211,153,.16)', '#34d399'],
-    warning: ['Warning', 'rgba(251,191,36,.16)', '#fbbf24'],
-    critical: ['Critical', 'rgba(251,113,133,.16)', '#fb7185'],
-    none: ['No data', 'rgba(255,255,255,.1)', '#c9c9de'],
+    safe: ['Safe', 'rgba(5,150,105,.12)', '#047857'],
+    warning: ['Warning', 'rgba(217,119,6,.13)', '#b45309'],
+    critical: ['Critical', 'rgba(225,29,72,.11)', '#be123c'],
+    none: ['No data', 'rgba(108,59,206,.10)', '#5C4A80'],
   }
   const [label, bg, fg] = map[status] || map.none
   return (
@@ -180,10 +241,10 @@ function StatusPill({ status }) {
   )
 }
 
-function Logo({ onClick }) {
+function Logo({ onClick, light = false }) {
   return (
-    <button onClick={onClick} className="flex items-center gap-2.5 font-extrabold tracking-tight text-lg" aria-label="BunkClass home">
-      <span className="logo-mark grad-bg grid place-items-center w-9 h-9 rounded-xl text-white shadow-lg shadow-violet-600/40"><GraduationCap size={20} /></span>
+    <button onClick={onClick} className={`flex items-center gap-2.5 font-extrabold tracking-tight text-lg ${light ? 'text-white' : ''}`} aria-label="BunkClass home">
+      <span className="logo-mark grad-bg grid place-items-center w-9 h-9 rounded-xl text-white shadow-lg shadow-[#9B5CFF]/35"><GraduationCap size={20} /></span>
       Bunk<span className="grad-text -ml-2.5">Class</span>
     </button>
   )
@@ -197,8 +258,8 @@ function CalculatorPreview() {
   const stats = attendanceStats(Math.min(attended, total), total, 75)
   return (
     <div className="glass rounded-3xl p-6 sm:p-8">
-      <div className="flex items-center gap-2 font-bold text-lg"><Calculator className="text-cyan-300" /> Try the bunk calculator</div>
-      <p className="text-sm text-slate-300/80 mt-1">Slide it. This is the exact maths your dashboard uses.</p>
+      <div className="flex items-center gap-2 font-bold text-lg"><Calculator className="text-[#6C3BCE]" /> Try the bunk calculator</div>
+      <p className="text-sm text-[#5C4A80] mt-1">Slide it. This is the exact maths your dashboard uses.</p>
       <div className="grid sm:grid-cols-[1fr_auto] gap-6 items-center mt-6">
         <div className="space-y-5">
           <div>
@@ -213,7 +274,7 @@ function CalculatorPreview() {
           </div>
           <div className="min-h-[28px]" aria-live="polite">
             <AnimatePresence mode="wait" initial={false}>
-              <motion.p key={verdict(stats)} className="text-slate-200 font-semibold"
+              <motion.p key={verdict(stats)} className="text-[#241044] font-semibold"
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.28, ease: EASE }}>
                 {verdict(stats)}
@@ -250,28 +311,35 @@ function Landing({ onAuth }) {
     ['Add your subjects', 'Type in the attended / total counts from your college portal.'],
     ['Mark and relax', 'One tap per class. BunkClass keeps the percentage and verdict live.'],
   ]
+  const { scrollYProgress } = useScroll()
   return (
     <div className="relative overflow-hidden">
+      <motion.div className="fixed top-0 left-0 right-0 h-[3px] z-50 origin-left grad-bg" style={{ scaleX: reduce ? 0 : scrollYProgress }} aria-hidden />
+      <div className="liquid liquid-a" aria-hidden />
+      <div className="liquid liquid-b" aria-hidden />
+      <div className="liquid liquid-c" aria-hidden />
       <div className="grid-bg absolute inset-x-0 top-0 h-[720px]" aria-hidden />
       <motion.div style={{ y: orbY1 }} className="absolute -top-40 -left-32" aria-hidden>
-        <div className={`orb w-[480px] h-[480px] bg-violet-600/35 ${reduce ? '' : 'orb-drift'}`} />
+        <div className={`orb w-[480px] h-[480px] bg-[#9B5CFF]/30 ${reduce ? '' : 'orb-drift'}`} />
       </motion.div>
       <motion.div style={{ y: orbY2 }} className="absolute top-24 right-[-140px]" aria-hidden>
-        <div className={`orb w-[420px] h-[420px] bg-blue-600/30 ${reduce ? '' : 'orb-drift-rev'}`} />
+        <div className={`orb w-[420px] h-[420px] bg-[#6C3BCE]/25 ${reduce ? '' : 'orb-drift-rev'}`} />
       </motion.div>
       <motion.div style={{ y: orbY3 }} className="absolute top-[560px] left-1/3" aria-hidden>
-        <div className={`orb w-[300px] h-[300px] bg-cyan-500/20 ${reduce ? '' : 'orb-drift'}`} />
+        <div className={`orb w-[300px] h-[300px] bg-[#C8A8FF]/45 ${reduce ? '' : 'orb-drift'}`} />
       </motion.div>
       <Particles />
+      <Shards className="h-[820px]" />
+      <LiquidRibbon className="top-6 -right-40 w-[115%] max-w-none h-[560px] opacity-90" />
 
       <motion.header initial={{ opacity: 0, y: reduce ? 0 : -18 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.65, ease: EASE }}
         className="relative z-10 max-w-6xl mx-auto flex items-center justify-between px-5 py-5">
         <Logo />
-        <nav className="hidden md:flex gap-7 text-sm font-semibold text-slate-300">
-          <a href="#features" className="nav-link hover:text-white">Features</a>
-          <a href="#how" className="nav-link hover:text-white">How it works</a>
-          <a href="#calculator" className="nav-link hover:text-white">Calculator</a>
+        <nav className="hidden md:flex gap-7 text-sm font-semibold text-[#5C4A80]">
+          <a href="#features" className="nav-link hover:text-[#6C3BCE]">Features</a>
+          <a href="#how" className="nav-link hover:text-[#6C3BCE]">How it works</a>
+          <a href="#calculator" className="nav-link hover:text-[#6C3BCE]">Calculator</a>
         </nav>
         <div className="flex gap-2">
           <button className="btn btn-ghost !px-4" onClick={() => onAuth('login')}>Log in</button>
@@ -280,13 +348,13 @@ function Landing({ onAuth }) {
       </motion.header>
 
       <main className="relative z-10 max-w-6xl mx-auto px-5">
-        <motion.section style={{ y: heroY }} className="pt-12 pb-16 grid lg:grid-cols-[1.15fr_.85fr] gap-12 items-center">
+        <motion.section style={{ y: heroY }} className="pt-14 pb-20 grid lg:grid-cols-[1.15fr_.85fr] gap-12 items-center">
           <div>
-            <motion.p variants={fadeUp} initial="hidden" animate="show" className="pill glass text-cyan-200">
+            <motion.p variants={fadeUp} initial="hidden" animate="show" className="pill glass text-[#6C3BCE]">
               <Sparkles size={14} /> Smart attendance for students
             </motion.p>
             <h1 aria-label="BUNKCLASS"
-              className="mt-5 whitespace-nowrap text-[13vw] sm:text-7xl lg:text-8xl font-extrabold tracking-tight leading-[0.95]">
+              className="mt-5 whitespace-nowrap text-[11.5vw] sm:text-7xl lg:text-8xl font-extrabold tracking-[-0.035em] leading-[0.92]">
               <span aria-hidden>
                 {'BUNK'.split('').map((ch, i) => (
                   <motion.span key={i} className="inline-block"
@@ -305,7 +373,7 @@ function Landing({ onAuth }) {
             <motion.p variants={fadeUp} initial="hidden" animate="show" custom={2} className="mt-4 text-2xl sm:text-3xl font-bold">
               Your Attendance. <span className="grad-text">Your Rules.</span>
             </motion.p>
-            <motion.p variants={fadeUp} initial="hidden" animate="show" custom={3} className="mt-4 text-slate-300/90 text-lg max-w-xl">
+            <motion.p variants={fadeUp} initial="hidden" animate="show" custom={3} className="mt-4 text-[#5C4A80] text-lg max-w-xl">
               Know exactly how many classes you can skip — and which ones you absolutely
               cannot — before you decide to stay in bed.
             </motion.p>
@@ -322,7 +390,7 @@ function Landing({ onAuth }) {
               {[[75, '%', 'target protected'], [1, ' tap', 'to mark a class'], [0, '', 'guesswork needed']].map(([n, suffix, l]) => (
                 <div key={l} className="glass rounded-2xl py-3 px-2">
                   <div className="font-extrabold text-xl grad-text"><CountUp value={n} suffix={suffix} duration={1.3} /></div>
-                  <div className="text-[11px] text-slate-400 font-semibold">{l}</div>
+                  <div className="text-[11px] text-[#8A76AD] font-semibold">{l}</div>
                 </div>
               ))}
             </motion.div>
@@ -334,7 +402,7 @@ function Landing({ onAuth }) {
             <Tilt max={5} className={`glass rounded-3xl p-6 ${reduce ? '' : 'floaty'}`}>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold tracking-widest text-slate-400">EXAMPLE DASHBOARD</p>
+                  <p className="text-xs font-bold tracking-widest text-[#8A76AD]">EXAMPLE DASHBOARD</p>
                   <p className="font-bold text-lg mt-1">Overall attendance</p>
                 </div>
                 <StatusPill status="safe" />
@@ -343,15 +411,15 @@ function Landing({ onAuth }) {
                 <Ring percent={82.4} size={118} stroke={10} />
                 <div className="space-y-1.5 text-sm">
                   <p><b><CountUp value={117} duration={1.4} />/142</b> classes attended</p>
-                  <p className="text-emerald-300 font-semibold"><CountUp value={14} duration={1.4} /> bunks safe to take</p>
-                  <p className="text-slate-400">Bunking all 14 lands exactly on 75%.</p>
+                  <p className="text-emerald-600 font-semibold"><CountUp value={14} duration={1.4} /> bunks safe to take</p>
+                  <p className="text-[#8A76AD]">Bunking all 14 lands exactly on 75%.</p>
                 </div>
               </div>
               <div className="mt-5 space-y-2.5">
-                {[['Operating Systems', 86.7, '#7c5cff'], ['Machine Learning', 80, '#2f7bff'], ['Compiler Design', 73.9, '#fbbf24']].map(([n, p, c], i) => (
+                {[['Operating Systems', 86.7, '#6C3BCE'], ['Machine Learning', 80, '#9B5CFF'], ['Compiler Design', 73.9, '#d97706']].map(([n, p, c], i) => (
                   <div key={n}>
                     <div className="flex justify-between text-xs font-semibold"><span>{n}</span><span>{p}%</span></div>
-                    <div className="h-2 rounded-full bg-white/10 mt-1 overflow-hidden">
+                    <div className="h-2 rounded-full bg-[#E4D8F7]/80 mt-1 overflow-hidden">
                       <motion.div className="h-full rounded-full" style={{ background: c }}
                         initial={{ width: reduce ? `${p}%` : 0 }} animate={{ width: `${p}%` }} transition={{ duration: 1.05, delay: 0.65 + i * 0.16, ease: EASE }} />
                     </div>
@@ -359,13 +427,18 @@ function Landing({ onAuth }) {
                 ))}
               </div>
             </Tilt>
+            <motion.div initial={{ opacity: 0, scale: reduce ? 1 : 0.8 }} animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 240, damping: 18, delay: 1.25 }}
+              className="absolute -top-5 -right-2 sm:-right-5 hidden sm:block" aria-hidden>
+              <div className={`glass rounded-full px-4 py-2 text-xs font-bold text-[#241044] ${reduce ? '' : 'floaty'}`}>75% protected</div>
+            </motion.div>
             <motion.div initial={{ opacity: 0, y: reduce ? 0 : 26, scale: reduce ? 1 : 0.88 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ type: 'spring', stiffness: 260, damping: 19, delay: 1.05 }}
               className="absolute -bottom-6 -left-3 sm:-left-8">
               <div className={`glass rounded-2xl px-4 py-3 flex items-center gap-3 ${reduce ? '' : 'floaty-slow'}`}>
-                <span className="grid place-items-center w-9 h-9 rounded-xl bg-emerald-400/15 text-emerald-300"><Check size={18} /></span>
-                <div className="text-sm"><b>Marked present</b><div className="text-slate-400 text-xs">Undo available for 9 seconds</div></div>
+                <span className="grid place-items-center w-9 h-9 rounded-xl bg-emerald-400/15 text-emerald-600"><Check size={18} /></span>
+                <div className="text-sm"><b>Marked present</b><div className="text-[#8A76AD] text-xs">Undo available for 9 seconds</div></div>
               </div>
             </motion.div>
           </motion.div>
@@ -383,7 +456,7 @@ function Landing({ onAuth }) {
                   <Icon size={21} />
                 </motion.span>
                 <h3 className="font-bold text-lg mt-4">{title}</h3>
-                <p className="text-slate-300/85 text-sm mt-1.5 leading-relaxed">{body}</p>
+                <p className="text-[#5C4A80] text-sm mt-1.5 leading-relaxed">{body}</p>
               </Tilt>
               </motion.div>
             ))}
@@ -402,15 +475,15 @@ function Landing({ onAuth }) {
                   {i + 1}
                 </motion.span>
                 <h3 className="font-bold text-lg mt-3">{title}</h3>
-                <p className="text-slate-300/85 text-sm mt-1.5">{body}</p>
+                <p className="text-[#5C4A80] text-sm mt-1.5">{body}</p>
               </Tilt>
               </motion.div>
             ))}
           </div>
           <Reveal delay={0.1} className="mt-5">
           <div className="glass rounded-3xl p-6">
-            <h3 className="font-bold flex items-center gap-2"><TrendingUp className="text-cyan-300" size={19} /> Smart bunking tips</h3>
-            <ul className="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm text-slate-300/90 list-none p-0">
+            <h3 className="font-bold flex items-center gap-2"><TrendingUp className="text-[#6C3BCE]" size={19} /> Smart bunking tips</h3>
+            <ul className="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm text-[#5C4A80] list-none p-0">
               <li>• Bunk comfortably Safe subjects first — save your cushion where it counts.</li>
               <li>• Warning subjects get one wrong move. Treat them gently.</li>
               <li>• Spread your breaks out instead of vanishing for a whole week.</li>
@@ -424,10 +497,13 @@ function Landing({ onAuth }) {
           <Reveal><CalculatorPreview /></Reveal>
         </section>
 
-        <section className="py-14 text-center">
+        <section className="py-14">
           <Reveal>
-            <h2 className="text-3xl sm:text-4xl font-extrabold">Ready to take <span className="grad-text">control?</span></h2>
-            <p className="text-slate-300/85 mt-3">Create your free account and add your first subject in under a minute.</p>
+          <div className="deep-panel relative overflow-hidden rounded-[2rem] px-6 py-14 text-center">
+            <Shards />
+            <div className="relative z-10">
+            <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">Ready to take <span className="grad-text-light">control?</span></h2>
+            <p className="text-[#C8A8FF] mt-3">Create your free account and add your first subject in under a minute.</p>
             <div className="mt-6">
               <Magnetic>
                 <button className="btn btn-primary grad-bg text-base" onClick={() => onAuth('register')}>
@@ -435,15 +511,17 @@ function Landing({ onAuth }) {
                 </button>
               </Magnetic>
             </div>
+            </div>
+          </div>
           </Reveal>
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-white/10 mt-6">
-        <div className="max-w-6xl mx-auto px-5 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-400">
-          <Logo />
+      <footer className="relative z-10 deep-panel mt-6">
+        <div className="max-w-6xl mx-auto px-5 py-10 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-[#B8A9CC]">
+          <Logo light />
           <p>Your Attendance. Your Rules.</p>
-          <p>Built by <b className="text-slate-200">Yuvi</b> for students everywhere.</p>
+          <p>Built by <b className="text-white">Yuvi</b> for students everywhere.</p>
         </div>
       </footer>
     </div>
@@ -494,9 +572,11 @@ function Auth({ mode, setMode, onBack, recovery }) {
   const title = recovery ? 'Set a new password' : mode === 'register' ? 'Create your account' : mode === 'forgot' ? 'Forgot password' : 'Welcome back'
   return (
     <div className="relative min-h-screen overflow-hidden grid place-items-center px-5 py-10">
-      <div className={`orb w-[420px] h-[420px] bg-violet-600/35 -top-32 -left-24 ${reduce ? '' : 'orb-drift'}`} aria-hidden />
-      <div className={`orb w-[380px] h-[380px] bg-blue-600/30 bottom-[-140px] right-[-100px] ${reduce ? '' : 'orb-drift-rev'}`} aria-hidden />
+      <div className={`orb w-[420px] h-[420px] bg-[#9B5CFF]/30 -top-32 -left-24 ${reduce ? '' : 'orb-drift'}`} aria-hidden />
+      <div className={`orb w-[380px] h-[380px] bg-[#6C3BCE]/25 bottom-[-140px] right-[-100px] ${reduce ? '' : 'orb-drift-rev'}`} aria-hidden />
       <Particles />
+      <Shards />
+      <LiquidRibbon className="-top-24 -right-56 w-[130%] h-[440px] opacity-70" />
       <motion.div initial={{ opacity: 0, y: reduce ? 0 : 34, scale: reduce ? 1 : 0.96, filter: reduce ? 'none' : 'blur(8px)' }}
         animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
         transition={{ type: 'spring', stiffness: 210, damping: 24 }}
@@ -507,16 +587,16 @@ function Auth({ mode, setMode, onBack, recovery }) {
             initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : -10 }}
             transition={{ duration: 0.3, ease: EASE }}>{title}</motion.h1>
         </AnimatePresence>
-        <p className="text-sm text-slate-300/80 mt-1">
+        <p className="text-sm text-[#5C4A80] mt-1">
           {mode === 'register' && !recovery ? 'Your dashboard stays private — only you can see your data.' : 'Your Attendance. Your Rules.'}
         </p>
         {!recovery && mode !== 'forgot' && (
-          <div className="grid grid-cols-2 gap-1 bg-white/5 border border-white/10 rounded-full p-1 mt-6" role="tablist">
+          <div className="grid grid-cols-2 gap-1 bg-[#F1E8FF]/80 border border-[#6C3BCE]/15 rounded-full p-1 mt-6" role="tablist">
             {[['login', 'Log in'], ['register', 'Create account']].map(([m, l]) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); setNotice('') }}
-                className={`relative min-h-[40px] rounded-full font-bold text-sm transition-colors ${mode === m ? 'text-white' : 'text-slate-300 hover:text-white'}`}>
+                className={`relative min-h-[40px] rounded-full font-bold text-sm transition-colors ${mode === m ? 'text-white' : 'text-[#5C4A80] hover:text-[#6C3BCE]'}`}>
                 {mode === m && (
-                  <motion.span layoutId="auth-tab" className="grad-bg absolute inset-0 rounded-full shadow-lg shadow-violet-600/35"
+                  <motion.span layoutId="auth-tab" className="grad-bg absolute inset-0 rounded-full shadow-lg shadow-[#9B5CFF]/30"
                     transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
                 )}
                 <span className="relative z-10">{l}</span>
@@ -546,12 +626,12 @@ function Auth({ mode, setMode, onBack, recovery }) {
           )}
           <AnimatePresence initial={false}>
             {error && (
-              <motion.p key="auth-error" role="alert" className="text-sm text-rose-300 bg-rose-400/10 border border-rose-400/30 rounded-xl px-3.5 py-2.5 overflow-hidden"
+              <motion.p key="auth-error" role="alert" className="text-sm text-rose-600 bg-rose-400/10 border border-rose-400/30 rounded-xl px-3.5 py-2.5 overflow-hidden"
                 initial={{ opacity: 0, height: 0, scale: 0.98 }} animate={{ opacity: 1, height: 'auto', scale: 1 }}
                 exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.32, ease: EASE }}>{error}</motion.p>
             )}
             {notice && (
-              <motion.p key="auth-notice" role="status" className="text-sm text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-xl px-3.5 py-2.5 overflow-hidden"
+              <motion.p key="auth-notice" role="status" className="text-sm text-emerald-600 bg-emerald-400/10 border border-emerald-400/30 rounded-xl px-3.5 py-2.5 overflow-hidden"
                 initial={{ opacity: 0, height: 0, scale: 0.98 }} animate={{ opacity: 1, height: 'auto', scale: 1 }}
                 exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.32, ease: EASE }}>{notice}</motion.p>
             )}
@@ -561,10 +641,10 @@ function Auth({ mode, setMode, onBack, recovery }) {
           </motion.button>
         </form>
         {!recovery && (
-          <div className="mt-5 text-sm text-center text-slate-400 space-y-2">
-            {mode === 'login' && <button className="text-cyan-300 font-semibold" onClick={() => setMode('forgot')}>Forgot password?</button>}
-            {mode === 'forgot' && <button className="text-cyan-300 font-semibold" onClick={() => setMode('login')}>Back to log in</button>}
-            <div><button className="hover:text-white" onClick={onBack}>← Back to home</button></div>
+          <div className="mt-5 text-sm text-center text-[#8A76AD] space-y-2">
+            {mode === 'login' && <button className="text-[#6C3BCE] font-semibold" onClick={() => setMode('forgot')}>Forgot password?</button>}
+            {mode === 'forgot' && <button className="text-[#6C3BCE] font-semibold" onClick={() => setMode('login')}>Back to log in</button>}
+            <div><button className="hover:text-[#6C3BCE]" onClick={onBack}>← Back to home</button></div>
           </div>
         )}
       </motion.div>
@@ -598,20 +678,20 @@ function MarkControls({ subject, date, records, onMark, compact }) {
     const present = todays.filter((r) => r.status === 'present').length
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <span className="pill bg-emerald-400/15 text-emerald-300">
+        <span className="pill bg-emerald-400/15 text-emerald-600">
           <Check size={13} /> {todays.length} marked for this date ({present} present, {todays.length - present} absent)
         </span>
-        <button className="text-xs font-bold text-cyan-300 min-h-[36px]" onClick={() => setExtra(true)}>Mark another class</button>
+        <button className="text-xs font-bold text-[#6C3BCE] min-h-[36px]" onClick={() => setExtra(true)}>Mark another class</button>
       </div>
     )
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button className={`btn !min-h-[40px] ${compact ? '!px-3.5 text-sm' : ''} bg-emerald-400/15 text-emerald-300 border border-emerald-400/40`}
+      <button className={`btn !min-h-[40px] ${compact ? '!px-3.5 text-sm' : ''} bg-emerald-400/15 text-emerald-600 border border-emerald-400/40`}
         onClick={() => { onMark(subject, 'present', todays.length > 0); setExtra(false) }}>Present</button>
-      <button className={`btn !min-h-[40px] ${compact ? '!px-3.5 text-sm' : ''} bg-rose-400/15 text-rose-300 border border-rose-400/40`}
+      <button className={`btn !min-h-[40px] ${compact ? '!px-3.5 text-sm' : ''} bg-rose-400/15 text-rose-600 border border-rose-400/40`}
         onClick={() => { onMark(subject, 'absent', todays.length > 0); setExtra(false) }}>Absent</button>
-      {extra && <button className="text-xs font-bold text-slate-400 min-h-[36px]" onClick={() => setExtra(false)}>Cancel</button>}
+      {extra && <button className="text-xs font-bold text-[#8A76AD] min-h-[36px]" onClick={() => setExtra(false)}>Cancel</button>}
     </div>
   )
 }
@@ -626,17 +706,17 @@ function SubjectCard({ subject, stats, date, records, onMark, onEdit, onDelete, 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-bold text-lg truncate">{subject.name}</h3>
-          <p className="text-xs text-slate-400 font-semibold">{subject.code || 'No code'} · {stats.attended}/{stats.total} attended · {stats.missed} missed</p>
+          <p className="text-xs text-[#8A76AD] font-semibold">{subject.code || 'No code'} · {stats.attended}/{stats.total} attended · {stats.missed} missed</p>
         </div>
-        <Ring percent={stats.percent} size={72} stroke={7} color={subject.color || '#7c5cff'} />
+        <Ring percent={stats.percent} size={72} stroke={7} color={subjectColor(subject.color)} />
       </div>
       <div className="flex items-center gap-2 mt-2"><StatusPill status={stats.status} /></div>
-      <p className="text-sm text-slate-300/90 mt-2.5 min-h-[40px]">{verdict(stats)}</p>
+      <p className="text-sm text-[#5C4A80] mt-2.5 min-h-[40px]">{verdict(stats)}</p>
       <div className="mt-3"><MarkControls subject={subject} date={date} records={records} onMark={onMark} compact /></div>
-      <div className="flex gap-2 mt-4 pt-4 border-t border-white/10">
+      <div className="flex gap-2 mt-4 pt-4 border-t border-[#6C3BCE]/15">
         <button className="btn btn-ghost !min-h-[40px] !px-3.5 text-sm" onClick={() => onEdit(subject)}><Pencil size={15} /> Edit</button>
         <button className="btn btn-ghost !min-h-[40px] !px-3.5 text-sm" onClick={() => onCalc(subject.id)}><Calculator size={15} /> Calculate</button>
-        <button className={`btn !min-h-[40px] !px-3.5 text-sm ml-auto ${armed ? 'bg-rose-500 text-white' : 'btn-ghost text-rose-300'}`}
+        <button className={`btn !min-h-[40px] !px-3.5 text-sm ml-auto ${armed ? 'bg-rose-500 text-white' : 'btn-ghost text-rose-600'}`}
           onClick={() => (armed ? onDelete(subject) : setArmed(true))} onBlur={() => setArmed(false)}>
           <Trash2 size={15} /> {armed ? 'Tap again to delete' : 'Delete'}
         </button>
@@ -654,13 +734,13 @@ function Modal({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', fn)
   }, [onClose])
   return (
-    <motion.div className="fixed inset-0 z-50 grid place-items-center px-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}
+    <motion.div className="fixed inset-0 z-50 grid place-items-center px-4 bg-[#130B24]/45 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
       <motion.div initial={{ opacity: 0, scale: reduce ? 1 : 0.92, y: reduce ? 0 : 30 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: reduce ? 1 : 0.95, y: reduce ? 0 : 18, transition: { duration: 0.22, ease: EASE } }}
         transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-        className="glass rounded-3xl p-6 w-full max-w-md max-h-[92vh] overflow-y-auto" style={{ background: '#12121f' }}
+        className="glass rounded-3xl p-6 w-full max-w-md max-h-[92vh] overflow-y-auto" style={{ background: 'rgba(251,248,255,.95)' }}
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="font-extrabold text-xl">{title}</h2>
@@ -678,7 +758,7 @@ function Sidebar({ view, setView, setDrawer, belowTarget, profile, user, onLogou
   const reduce = useReducedMotion()
   return (
     <div className="flex flex-col h-full">
-      <Logo onClick={() => { setView('dashboard'); setDrawer(false) }} />
+      <Logo light onClick={() => { setView('dashboard'); setDrawer(false) }} />
       <nav className="mt-8 space-y-1.5" aria-label="Dashboard">
         {NAV.map(([key, label, Icon], i) => (
           <motion.button key={key} onClick={() => { setView(key); setDrawer(false) }}
@@ -686,26 +766,26 @@ function Sidebar({ view, setView, setDrawer, belowTarget, profile, user, onLogou
             transition={{ delay: 0.05 + i * 0.045, duration: 0.45, ease: EASE }}
             whileTap={reduce ? undefined : { scale: 0.97 }}
             className={`relative w-full flex items-center gap-3 px-4 min-h-[46px] rounded-2xl font-semibold text-sm text-left transition-colors ${
-              view === key ? 'text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}>
+              view === key ? 'text-white' : 'text-[#5C4A80] hover:bg-[#F1E8FF]/80 hover:text-[#6C3BCE]'}`}>
             {view === key && (
               <motion.span layoutId={`${uid}-nav-active`}
-                className="grad-bg absolute inset-0 rounded-2xl shadow-lg shadow-violet-600/30"
+                className="grad-bg absolute inset-0 rounded-2xl shadow-lg shadow-[#9B5CFF]/30"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
             )}
             <span className="relative z-10 flex items-center gap-3">
               <Icon size={18} /> {label}
             </span>
             {key === 'subjects' && belowTarget.length > 0 && (
-              <span className="relative z-10 ml-auto pill bg-rose-400/20 text-rose-200">{belowTarget.length}</span>
+              <span className="relative z-10 ml-auto pill bg-rose-400/20 text-rose-700">{belowTarget.length}</span>
             )}
           </motion.button>
         ))}
       </nav>
       <div className="mt-auto pt-6">
-        <div className="glass rounded-2xl p-4">
-          <p className="font-bold truncate">{profile?.name || 'Student'}</p>
-          <p className="text-xs text-slate-400 truncate">{user.email}</p>
-          <button className="btn btn-ghost w-full mt-3 !min-h-[42px] text-sm" onClick={onLogout}><LogOut size={16} /> Log out</button>
+        <div className="rounded-2xl p-4 bg-white/10 border border-white/15 backdrop-blur-md">
+          <p className="font-bold truncate text-white">{profile?.name || 'Student'}</p>
+          <p className="text-xs text-[#B8A9CC] truncate">{user.email}</p>
+          <button className="btn w-full mt-3 !min-h-[42px] text-sm bg-white/10 text-white border border-white/20 hover:bg-white/20" onClick={onLogout}><LogOut size={16} /> Log out</button>
         </div>
       </div>
     </div>
@@ -892,13 +972,13 @@ function Dashboard({ user, onLogout }) {
 
   return (
     <div className="relative min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
-      <div className="orb w-[380px] h-[380px] bg-violet-600/25 -top-32 left-1/4 fixed" aria-hidden />
-      <aside className="hidden lg:block sticky top-0 h-screen p-5 border-r border-white/10 bg-white/[.015]">{sidebar}</aside>
+      <div className="orb w-[380px] h-[380px] bg-[#C8A8FF]/40 -top-32 left-1/4 fixed" aria-hidden />
+      <aside className="hidden lg:block sticky top-0 h-screen p-5 border-r border-[#6C3BCE]/15 sidebar-deep">{sidebar}</aside>
       <AnimatePresence>
         {drawer && (
-          <motion.div className="fixed inset-0 z-40 bg-black/70 lg:hidden" onClick={() => setDrawer(false)}
+          <motion.div className="fixed inset-0 z-40 bg-[#130B24]/45 lg:hidden" onClick={() => setDrawer(false)}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            <motion.div className="w-[280px] h-full p-5" style={{ background: '#0d0d18' }} onClick={(e) => e.stopPropagation()}
+            <motion.div className="w-[280px] h-full p-5 sidebar-deep" onClick={(e) => e.stopPropagation()}
               initial={{ x: reduce ? 0 : -300 }} animate={{ x: 0 }} exit={{ x: reduce ? 0 : -300 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
               {sidebar}
@@ -908,15 +988,15 @@ function Dashboard({ user, onLogout }) {
       </AnimatePresence>
 
       <div className="relative z-10 min-w-0">
-        <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#080810]/80 border-b border-white/10 px-5 py-3.5 flex items-center gap-3">
+        <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#FBF8FF]/80 border-b border-[#6C3BCE]/15 px-5 py-3.5 flex items-center gap-3">
           <button className="btn btn-ghost !px-3 lg:hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu size={19} /></button>
           <div className="min-w-0">
             <p className="font-extrabold truncate">Welcome{profile?.name ? `, ${profile.name}` : ''}</p>
-            <p className="text-xs text-slate-400">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            <p className="text-xs text-[#8A76AD]">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <div className="relative hidden sm:block w-52">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A76AD]" />
               <input className="!pl-9 !min-h-[42px]" placeholder="Search subjects" value={search}
                 onChange={(e) => { setSearch(e.target.value); setView('subjects') }} aria-label="Search subjects" />
             </div>
@@ -938,8 +1018,14 @@ function Dashboard({ user, onLogout }) {
         </header>
 
         <main className="p-5 sm:p-7 max-w-6xl mx-auto">
-          {error && <p role="alert" className="mb-5 text-sm text-rose-300 bg-rose-400/10 border border-rose-400/30 rounded-2xl px-4 py-3">{error}</p>}
-          {loading ? <p className="text-slate-300 py-16 text-center font-semibold">Loading your dashboard…</p> : (
+          {error && <p role="alert" className="mb-5 text-sm text-rose-600 bg-rose-400/10 border border-rose-400/30 rounded-2xl px-4 py-3">{error}</p>}
+          {loading ? (
+            <div className="py-10" role="status" aria-label="Loading your dashboard">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">{[0,1,2,3,4].map((i) => <div key={i} className="skeleton h-28 rounded-3xl" />)}</div>
+              <div className="skeleton h-64 rounded-3xl mt-5" />
+              <p className="text-[#6B5B8C] text-center font-semibold mt-6">Loading your dashboard…</p>
+            </div>
+          ) : (
             <AnimatePresence mode="wait" initial={false}>
             <motion.div key={view}
               initial={{ opacity: 0, y: reduce ? 0 : 22, filter: reduce ? 'none' : 'blur(5px)' }}
@@ -988,10 +1074,10 @@ function Dashboard({ user, onLogout }) {
                         <motion.div key={s.id} initial={{ opacity: 0, y: reduce ? 0 : 18 }} animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: Math.min(i, 8) * 0.055, duration: 0.5, ease: EASE }}
                           className="glass glass-hover rounded-3xl p-5 flex flex-wrap items-center gap-4">
-                          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: s.color }} />
+                          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: subjectColor(s.color) }} />
                           <div className="min-w-[160px]">
                             <p className="font-bold">{s.name}</p>
-                            <p className="text-xs text-slate-400">{fmtPct(statsById[s.id].percent)} · {statsById[s.id].attended}/{statsById[s.id].total}</p>
+                            <p className="text-xs text-[#8A76AD]">{fmtPct(statsById[s.id].percent)} · {statsById[s.id].attended}/{statsById[s.id].total}</p>
                           </div>
                           <div className="ml-auto"><MarkControls subject={s} date={markDate} records={records} onMark={mark} /></div>
                         </motion.div>
@@ -1019,18 +1105,18 @@ function Dashboard({ user, onLogout }) {
                         <h2 className="font-bold flex items-center gap-2">{day}
                           {todayDow === i + 1 && <span className="pill grad-bg text-white">Today</span>}</h2>
                         <div className="space-y-2.5 mt-4">
-                          {slots.filter((s) => s.day_of_week === i + 1).length === 0 && <p className="text-sm text-slate-500">No classes.</p>}
+                          {slots.filter((s) => s.day_of_week === i + 1).length === 0 && <p className="text-sm text-[#6B5B8C]">No classes.</p>}
                           {slots.filter((s) => s.day_of_week === i + 1).map((slot) => {
                             const subj = subjects.find((s) => s.id === slot.subject_id)
                             return (
-                              <div key={slot.id} className="bg-white/5 border border-white/10 rounded-2xl px-3.5 py-3">
+                              <div key={slot.id} className="bg-[#F1E8FF]/80 border border-[#6C3BCE]/15 rounded-2xl px-3.5 py-3">
                                 <p className="font-semibold text-sm">{subj?.name || 'Deleted subject'}</p>
-                                <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                                <p className="text-xs text-[#8A76AD] flex items-center gap-1 mt-0.5">
                                   <Clock size={12} /> {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}{slot.room ? ` · ${slot.room}` : ''}
                                 </p>
                                 <div className="flex gap-3 mt-2">
-                                  <button className="text-xs font-bold text-cyan-300 min-h-[32px]" onClick={() => setSlotForm({ ...slot, start_time: slot.start_time.slice(0, 5), end_time: slot.end_time.slice(0, 5) })}>Edit</button>
-                                  <button className="text-xs font-bold text-rose-300 min-h-[32px]" onClick={() => deleteSlot(slot)}>Delete</button>
+                                  <button className="text-xs font-bold text-[#6C3BCE] min-h-[32px]" onClick={() => setSlotForm({ ...slot, start_time: slot.start_time.slice(0, 5), end_time: slot.end_time.slice(0, 5) })}>Edit</button>
+                                  <button className="text-xs font-bold text-rose-600 min-h-[32px]" onClick={() => deleteSlot(slot)}>Delete</button>
                                 </div>
                               </div>
                             )
@@ -1052,9 +1138,9 @@ function Dashboard({ user, onLogout }) {
                         {subjects.map((s) => <option key={s.id} value={s.id}>{s.name} — {fmtPct(statsById[s.id].percent)}</option>)}
                       </select>
                       <div className="grid sm:grid-cols-3 gap-4 mt-6 text-center">
-                        <div className="bg-white/5 rounded-2xl p-4"><p className="text-2xl font-extrabold grad-text"><CountUp value={calcStats.percent} decimals={Number.isInteger(calcStats.percent) ? 0 : 1} suffix="%" duration={0.7} /></p><p className="text-xs text-slate-400 font-semibold">Current attendance</p></div>
-                        <div className="bg-white/5 rounded-2xl p-4"><p className="text-2xl font-extrabold text-emerald-300"><CountUp value={calcStats.safeBunks} duration={0.7} /></p><p className="text-xs text-slate-400 font-semibold">Maximum safe bunks</p></div>
-                        <div className="bg-white/5 rounded-2xl p-4"><p className="text-2xl font-extrabold text-amber-300"><CountUp value={calcStats.mustAttend} duration={0.7} /></p><p className="text-xs text-slate-400 font-semibold">Classes needed for {target}%</p></div>
+                        <div className="bg-[#F1E8FF]/80 rounded-2xl p-4"><p className="text-2xl font-extrabold grad-text"><CountUp value={calcStats.percent} decimals={Number.isInteger(calcStats.percent) ? 0 : 1} suffix="%" duration={0.7} /></p><p className="text-xs text-[#8A76AD] font-semibold">Current attendance</p></div>
+                        <div className="bg-[#F1E8FF]/80 rounded-2xl p-4"><p className="text-2xl font-extrabold text-emerald-600"><CountUp value={calcStats.safeBunks} duration={0.7} /></p><p className="text-xs text-[#8A76AD] font-semibold">Maximum safe bunks</p></div>
+                        <div className="bg-[#F1E8FF]/80 rounded-2xl p-4"><p className="text-2xl font-extrabold text-amber-600"><CountUp value={calcStats.mustAttend} duration={0.7} /></p><p className="text-xs text-[#8A76AD] font-semibold">Classes needed for {target}%</p></div>
                       </div>
                       <div className="grid sm:grid-cols-2 gap-6 mt-7">
                         <div><label htmlFor="sim-miss">Simulate missing: {simMiss} classes</label>
@@ -1062,12 +1148,12 @@ function Dashboard({ user, onLogout }) {
                         <div><label htmlFor="sim-att">Simulate attending: {simAttend} classes</label>
                           <input id="sim-att" type="range" min="0" max="30" value={simAttend} onChange={(e) => setSimAttend(+e.target.value)} /></div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-4 mt-6 bg-white/5 border border-white/10 rounded-2xl p-5" aria-live="polite">
+                      <div className="flex flex-wrap items-center gap-4 mt-6 bg-[#F1E8FF]/80 border border-[#6C3BCE]/15 rounded-2xl p-5" aria-live="polite">
                         <Ring percent={simStats.percent} size={84} stroke={8} />
                         <div>
                           <StatusPill status={simStats.status} />
                           <p className="font-semibold mt-2">{verdict(simStats)}</p>
-                          <p className="text-xs text-slate-400 mt-1">Simulation only — your real data does not change.</p>
+                          <p className="text-xs text-[#8A76AD] mt-1">Simulation only — your real data does not change.</p>
                         </div>
                         <button className="btn btn-ghost ml-auto" onClick={() => { setSimMiss(0); setSimAttend(0) }}>Reset</button>
                       </div>
@@ -1088,7 +1174,7 @@ function Dashboard({ user, onLogout }) {
                       <button className="btn btn-ghost" onClick={exportCsv} disabled={!historyRows.length}><Download size={16} /> Export CSV</button>
                     </div>
                   </div>
-                  <p className="text-sm text-slate-400 mt-3">
+                  <p className="text-sm text-[#8A76AD] mt-3">
                     {historyRows.filter((r) => r.status === 'present').length} present · {historyRows.filter((r) => r.status === 'absent').length} absent · {historyRows.length} total marks
                   </p>
                   {historyRows.length === 0 ? <Empty text="No marks yet. Mark a class Present or Absent and it will appear here." /> : (
@@ -1100,12 +1186,12 @@ function Dashboard({ user, onLogout }) {
                             exit={{ opacity: 0, x: reduce ? 0 : 40, transition: { duration: 0.25 } }}
                             transition={{ delay: Math.min(i, 10) * 0.035, duration: 0.45, ease: EASE }}
                             className="glass rounded-2xl px-5 py-3.5 flex items-center gap-4">
-                            <span className={`pill ${r.status === 'present' ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>{r.status}</span>
+                            <span className={`pill ${r.status === 'present' ? 'bg-emerald-400/15 text-emerald-600' : 'bg-rose-400/15 text-rose-600'}`}>{r.status}</span>
                             <div>
                               <p className="font-semibold text-sm">{subjects.find((s) => s.id === r.subject_id)?.name || 'Deleted subject'}</p>
-                              <p className="text-xs text-slate-400">{r.date}</p>
+                              <p className="text-xs text-[#8A76AD]">{r.date}</p>
                             </div>
-                            <button className="btn btn-ghost !min-h-[40px] !px-3 ml-auto text-rose-300" aria-label="Delete this mark"
+                            <button className="btn btn-ghost !min-h-[40px] !px-3 ml-auto text-rose-600" aria-label="Delete this mark"
                               onClick={async () => {
                                 const { error } = await supabase.from('attendance_records').delete().eq('id', r.id)
                                 if (!error) { setRecords((rs) => rs.filter((x) => x.id !== r.id)); showToast('Mark deleted.') }
@@ -1139,9 +1225,9 @@ function Dashboard({ user, onLogout }) {
                       <label htmlFor="set-target">Attendance target: {target}%</label>
                       <input id="set-target" type="range" min="50" max="95" value={target}
                         onChange={(e) => setProfile({ ...profile, target_percent: +e.target.value })} />
-                      <p className="text-xs text-slate-400 mt-1">Safe is at or above target. Warning is within 5 points below. Critical is under that.</p>
+                      <p className="text-xs text-[#8A76AD] mt-1">Safe is at or above target. Warning is within 5 points below. Critical is under that.</p>
                     </div>
-                    <p className="text-sm text-slate-400">Signed in as <b className="text-slate-200">{user.email}</b></p>
+                    <p className="text-sm text-[#8A76AD]">Signed in as <b className="text-[#241044]">{user.email}</b></p>
                     <button className="btn btn-primary grad-bg w-full">Save settings</button>
                   </form>
                 </section>
@@ -1173,7 +1259,7 @@ function Dashboard({ user, onLogout }) {
               <div className="flex gap-2 flex-wrap">
                 {COLORS.map((c) => (
                   <button type="button" key={c} aria-label={`Colour ${c}`} onClick={() => setSubjectForm({ ...subjectForm, color: c })}
-                    className={`w-10 h-10 rounded-full border-2 ${subjectForm.color === c ? 'border-white scale-110' : 'border-transparent'}`} style={{ background: c }} />
+                    className={`w-10 h-10 rounded-full border-2 ${subjectForm.color === c ? 'border-[#241044] scale-110' : 'border-transparent'}`} style={{ background: c }} />
                 ))}
               </div>
             </div>
@@ -1212,7 +1298,7 @@ function Dashboard({ user, onLogout }) {
       <AnimatePresence>
       {toast && (
         <motion.div className="fixed bottom-5 left-1/2 z-[60] glass rounded-full pl-5 pr-2 py-2 flex items-center gap-3 max-w-[92vw]"
-          style={{ background: '#16162a', x: '-50%' }} role="status"
+          style={{ background: '#241044', color: '#fff', x: '-50%' }} role="status"
           initial={{ opacity: 0, y: reduce ? 0 : 46, scale: reduce ? 1 : 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: reduce ? 0 : 30, scale: reduce ? 1 : 0.95, transition: { duration: 0.24, ease: EASE } }}
@@ -1228,7 +1314,13 @@ function Dashboard({ user, onLogout }) {
 }
 
 function Empty({ text }) {
-  return <div className="glass rounded-3xl p-10 text-center text-slate-300 mt-6">{text}</div>
+  return (
+    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}
+      className="glass rounded-3xl p-10 text-center text-[#5C4A80] mt-6">
+      <span className="mx-auto mb-4 grid place-items-center w-12 h-12 rounded-2xl bg-[#EDE3FF] text-[#6C3BCE]"><BookOpen size={22} /></span>
+      {text}
+    </motion.div>
+  )
 }
 
 function DashboardHome({ overall, subjects, statsById, safePool, target, todaySlots, todayDow, records, markDate, mark, setView, setSubjectForm, setCalcId }) {
@@ -1263,11 +1355,11 @@ function DashboardHome({ overall, subjects, statsById, safePool, target, todaySl
         {cards.map(([label, value, decimals, suffix, sub], i) => (
           <motion.div key={label} variants={fadeUp} initial="hidden" animate="show" custom={i}>
             <Tilt max={5} className="glass glass-hover rounded-3xl p-5 h-full">
-              <p className="text-xs font-bold text-slate-400">{label}</p>
+              <p className="text-xs font-bold text-[#8A76AD]">{label}</p>
               <p className="text-3xl font-extrabold mt-1.5 grad-text">
                 <CountUp value={value} decimals={decimals} suffix={suffix} duration={1.15} />
               </p>
-              <p className="text-xs text-slate-400 mt-1">{sub}</p>
+              <p className="text-xs text-[#8A76AD] mt-1">{sub}</p>
             </Tilt>
           </motion.div>
         ))}
@@ -1285,17 +1377,17 @@ function DashboardHome({ overall, subjects, statsById, safePool, target, todaySl
           transition={{ delay: 0.18, duration: 0.6, ease: EASE }} className="glass rounded-3xl p-6">
           <h2 className="font-bold text-lg">Today's classes</h2>
           {todayDow > 6
-            ? <p className="text-slate-400 text-sm mt-3">Sunday — no classes. Rest well.</p>
+            ? <p className="text-[#8A76AD] text-sm mt-3">Sunday — no classes. Rest well.</p>
             : todaySlots.length === 0
-              ? <p className="text-slate-400 text-sm mt-3">No timetable slots for today. Add them in Timetable and marking gets even faster.</p>
+              ? <p className="text-[#8A76AD] text-sm mt-3">No timetable slots for today. Add them in Timetable and marking gets even faster.</p>
               : <div className="space-y-3 mt-4">
                   {todaySlots.map((slot) => {
                     const subj = subjects.find((s) => s.id === slot.subject_id)
                     if (!subj) return null
                     return (
-                      <div key={slot.id} className="bg-white/5 border border-white/10 rounded-2xl p-4">
+                      <div key={slot.id} className="bg-[#F1E8FF]/80 border border-[#6C3BCE]/15 rounded-2xl p-4">
                         <p className="font-semibold">{subj.name}</p>
-                        <p className="text-xs text-slate-400 mb-3">{slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}{slot.room ? ` · ${slot.room}` : ''}</p>
+                        <p className="text-xs text-[#8A76AD] mb-3">{slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}{slot.room ? ` · ${slot.room}` : ''}</p>
                         <MarkControls subject={subj} date={markDate} records={records} onMark={mark} compact />
                       </div>
                     )
@@ -1307,38 +1399,38 @@ function DashboardHome({ overall, subjects, statsById, safePool, target, todaySl
           transition={{ delay: 0.28, duration: 0.6, ease: EASE }} className="glass rounded-3xl p-6">
           <h2 className="font-bold text-lg">Subject-wise attendance</h2>
           {subjects.length === 0
-            ? <p className="text-slate-400 text-sm mt-3">Add subjects to see analytics here.</p>
+            ? <p className="text-[#8A76AD] text-sm mt-3">Add subjects to see analytics here.</p>
             : <div className="space-y-3.5 mt-4">
                 {[...subjects].sort((a, b) => statsById[b.id].percent - statsById[a.id].percent).map((s, i) => (
                   <button key={s.id} className="w-full text-left group" onClick={() => { setCalcId(s.id); setView('calculator') }}>
-                    <span className="flex justify-between text-sm font-semibold"><span className="group-hover:text-cyan-200 transition-colors">{s.name}</span><span>{fmtPct(statsById[s.id].percent)}</span></span>
-                    <span className="relative block h-2.5 rounded-full bg-white/10 mt-1.5 overflow-hidden">
+                    <span className="flex justify-between text-sm font-semibold"><span className="group-hover:text-[#6C3BCE] transition-colors">{s.name}</span><span>{fmtPct(statsById[s.id].percent)}</span></span>
+                    <span className="relative block h-2.5 rounded-full bg-[#E4D8F7]/80 mt-1.5 overflow-hidden">
                       <motion.span className="absolute inset-y-0 left-0 rounded-full"
-                        style={{ background: s.color }}
+                        style={{ background: subjectColor(s.color) }}
                         initial={{ width: reduce ? `${statsById[s.id].percent}%` : 0 }}
                         animate={{ width: `${statsById[s.id].percent}%` }}
                         transition={{ duration: 1, delay: 0.35 + i * 0.09, ease: EASE }} />
-                      <span className="absolute inset-y-0 w-0.5 bg-white/70" style={{ left: `${target}%` }} aria-hidden />
+                      <span className="absolute inset-y-0 w-0.5 bg-[#241044]/50" style={{ left: `${target}%` }} aria-hidden />
                     </span>
                   </button>
                 ))}
-                <p className="text-xs text-slate-500">White line marks your {target}% target. Tap a subject to open its calculator.</p>
+                <p className="text-xs text-[#6B5B8C]">Dark line marks your {target}% target. Tap a subject to open its calculator.</p>
               </div>}
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: reduce ? 0 : 26 }} animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.38, duration: 0.6, ease: EASE }} className="glass rounded-3xl p-6 lg:col-span-2">
-          <h2 className="font-bold text-lg">Weekly trend <span className="text-slate-400 text-sm font-semibold">(last 8 weeks, dated marks only)</span></h2>
+          <h2 className="font-bold text-lg">Weekly trend <span className="text-[#8A76AD] text-sm font-semibold">(last 8 weeks, dated marks only)</span></h2>
           {points
             ? <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-36 mt-4" role="img" aria-label="Weekly attendance trend chart">
-                <line x1="0" x2="100" y1={100 - target} y2={100 - target} stroke="rgba(255,255,255,.35)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-                <motion.path d={trendPath} fill="none" stroke="#22d3ee" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"
+                <line x1="0" x2="100" y1={100 - target} y2={100 - target} stroke="rgba(108,59,206,.4)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+                <motion.path d={trendPath} fill="none" stroke="#6C3BCE" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"
                   initial={{ pathLength: reduce ? 1 : 0, opacity: reduce ? 1 : 0.4 }}
                   animate={{ pathLength: 1, opacity: 1 }}
                   transition={{ duration: reduce ? 0 : 1.5, delay: 0.45, ease: EASE }} />
               </svg>
-            : <p className="text-slate-400 text-sm mt-3">Mark classes on real dates and your trend line will grow here. Portal starting counts have no dates, so they are not plotted.</p>}
-          <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+            : <p className="text-[#8A76AD] text-sm mt-3">Mark classes on real dates and your trend line will grow here. Portal starting counts have no dates, so they are not plotted.</p>}
+          <div className="flex justify-between text-[11px] text-[#6B5B8C] mt-1">
             <span>{weekly[0].label}</span><span>{weekly[7].label}</span>
           </div>
         </motion.div>
