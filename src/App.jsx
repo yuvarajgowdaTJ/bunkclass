@@ -317,16 +317,16 @@ function Auth({ mode, setMode, onBack, recovery }) {
         <form onSubmit={submit} className="mt-6 space-y-4">
           {mode === 'register' && !recovery && (
             <div><label htmlFor="auth-name">Your name</label>
-              <input id="auth-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Yuvi" autoComplete="name" required /></div>
+              <input id="auth-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Yuvi" autoComplete="name" maxLength={80} required /></div>
           )}
           {!recovery && (
             <div><label htmlFor="auth-email">Email</label>
-              <input id="auth-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" autoComplete="email" required /></div>
+              <input id="auth-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" autoComplete="email" maxLength={254} required /></div>
           )}
           {mode !== 'forgot' && (
             <div><label htmlFor="auth-pass">{recovery ? 'New password' : 'Password'}</label>
               <input id="auth-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={6} required /></div>
+                placeholder={mode === 'login' && !recovery ? 'Your password' : 'At least 8 characters'} autoComplete={mode === 'register' || recovery ? 'new-password' : 'current-password'} minLength={mode === 'login' && !recovery ? undefined : 8} maxLength={128} required /></div>
           )}
           {error && <p role="alert" className="text-sm text-rose-300 bg-rose-400/10 border border-rose-400/30 rounded-xl px-3.5 py-2.5">{error}</p>}
           {notice && <p role="status" className="text-sm text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-xl px-3.5 py-2.5">{notice}</p>}
