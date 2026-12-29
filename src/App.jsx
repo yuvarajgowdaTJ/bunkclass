@@ -286,7 +286,7 @@ function Landing({ onAuth }) {
               <Sparkles size={14} /> Smart attendance for students
             </motion.p>
             <h1 aria-label="BUNKCLASS"
-              className="mt-5 text-6xl sm:text-7xl lg:text-8xl font-extrabold tracking-tight leading-[0.95]">
+              className="mt-5 whitespace-nowrap text-[13vw] sm:text-7xl lg:text-8xl font-extrabold tracking-tight leading-[0.95]">
               <span aria-hidden>
                 {'BUNK'.split('').map((ch, i) => (
                   <motion.span key={i} className="inline-block"
